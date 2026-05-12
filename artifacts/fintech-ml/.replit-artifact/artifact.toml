@@ -1,0 +1,31 @@
+kind = "data-app"
+previewPath = "/"
+title = "Fintech ML Dashboard"
+version = "1.0.0"
+id = "artifacts/fintech-ml"
+router = "path"
+
+[[integratedSkills]]
+name = "data-visualization"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 19703
+
+[services.development]
+run = "pnpm --filter @workspace/fintech-ml run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/fintech-ml", "run", "build" ]
+publicDir = "artifacts/fintech-ml/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "19703"
+BASE_PATH = "/"

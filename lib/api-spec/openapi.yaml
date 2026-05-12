@@ -3,13 +3,18 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Fintech ML Dashboard API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: credit-default
+    description: Credit default prediction model
+  - name: fraud
+    description: Fraud detection model
+
 paths:
   /healthz:
     get:
@@ -24,6 +29,183 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /credit-default/metrics:
+    get:
+      operationId: getCreditDefaultMetrics
+      tags: [credit-default]
+      summary: Credit default model metrics
+      description: Returns AUC-ROC, KS stat, Gini coefficient, and other model performance metrics
+      responses:
+        "200":
+          description: Model metrics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditDefaultMetrics"
+
+  /credit-default/predict:
+    post:
+      operationId: predictCreditDefault
+      tags: [credit-default]
+      summary: Predict credit default
+      description: Run credit default prediction with SHAP explanations
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreditApplicant"
+      responses:
+        "200":
+          description: Prediction with SHAP values
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditDefaultPrediction"
+
+  /credit-default/calibration:
+    get:
+      operationId: getCreditDefaultCalibration
+      tags: [credit-default]
+      summary: Calibration curve data
+      description: Returns calibration curve (fraction positive vs mean predicted probability) across bins
+      responses:
+        "200":
+          description: Calibration data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CalibrationPoint"
+
+  /credit-default/scorecard:
+    get:
+      operationId: getCreditDefaultScorecard
+      tags: [credit-default]
+      summary: Scorecard output
+      description: Returns the points-based scorecard with binned features and assigned points
+      responses:
+        "200":
+          description: Scorecard
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Scorecard"
+
+  /credit-default/roc:
+    get:
+      operationId: getCreditDefaultRoc
+      tags: [credit-default]
+      summary: ROC curve data
+      description: Returns false positive rate and true positive rate across thresholds
+      responses:
+        "200":
+          description: ROC curve points
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RocPoint"
+
+  /credit-default/feature-importance:
+    get:
+      operationId: getCreditDefaultFeatureImportance
+      tags: [credit-default]
+      summary: Feature importance
+      description: Returns feature importance (gain) for the LightGBM model
+      responses:
+        "200":
+          description: Feature importance
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/FeatureImportance"
+
+  /fraud/metrics:
+    get:
+      operationId: getFraudMetrics
+      tags: [fraud]
+      summary: Fraud detection model metrics
+      description: Returns precision, recall, F1, AUC-PR, and detection rates
+      responses:
+        "200":
+          description: Fraud model metrics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FraudMetrics"
+
+  /fraud/predict:
+    post:
+      operationId: predictFraud
+      tags: [fraud]
+      summary: Real-time fraud prediction
+      description: Run fraud detection with inference latency tracking
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FraudTransaction"
+      responses:
+        "200":
+          description: Fraud prediction result with latency
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FraudPrediction"
+
+  /fraud/threshold-analysis:
+    get:
+      operationId: getFraudThresholdAnalysis
+      tags: [fraud]
+      summary: Threshold analysis
+      description: Returns precision, recall, F1, and false positive rate at each decision threshold
+      responses:
+        "200":
+          description: Threshold analysis
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ThresholdPoint"
+
+  /fraud/latency-distribution:
+    get:
+      operationId: getFraudLatencyDistribution
+      tags: [fraud]
+      summary: Inference latency distribution
+      description: Returns histogram of model inference latencies in milliseconds
+      responses:
+        "200":
+          description: Latency distribution
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LatencyDistribution"
+
+  /fraud/recent-predictions:
+    get:
+      operationId: getFraudRecentPredictions
+      tags: [fraud]
+      summary: Recent fraud predictions
+      description: Returns the most recent fraud prediction records with scores and decisions
+      responses:
+        "200":
+          description: Recent predictions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/FraudRecord"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +216,310 @@ components:
       required:
         - status
 
+    CreditDefaultMetrics:
+      type: object
+      required: [auc_roc, ks_statistic, gini, brier_score, accuracy, precision, recall, f1, log_loss, model_name, training_samples, test_samples, default_rate]
+      properties:
+        auc_roc:
+          type: number
+        ks_statistic:
+          type: number
+        gini:
+          type: number
+        brier_score:
+          type: number
+        accuracy:
+          type: number
+        precision:
+          type: number
+        recall:
+          type: number
+        f1:
+          type: number
+        log_loss:
+          type: number
+        model_name:
+          type: string
+        training_samples:
+          type: integer
+        test_samples:
+          type: integer
+        default_rate:
+          type: number
+
+    CreditApplicant:
+      type: object
+      required: [loan_amount, annual_income, dti, credit_history_months, num_delinquencies, employment_length, home_ownership, loan_purpose, credit_score]
+      properties:
+        loan_amount:
+          type: number
+        annual_income:
+          type: number
+        dti:
+          type: number
+        credit_history_months:
+          type: integer
+        num_delinquencies:
+          type: integer
+        employment_length:
+          type: integer
+        home_ownership:
+          type: string
+        loan_purpose:
+          type: string
+        credit_score:
+          type: integer
+
+    ShapValue:
+      type: object
+      required: [feature, value, shap_value, feature_value]
+      properties:
+        feature:
+          type: string
+        value:
+          type: number
+        shap_value:
+          type: number
+        feature_value:
+          type: string
+
+    CreditDefaultPrediction:
+      type: object
+      required: [probability, credit_score, decision, risk_band, shap_values, base_value, inference_ms]
+      properties:
+        probability:
+          type: number
+        credit_score:
+          type: integer
+        decision:
+          type: string
+        risk_band:
+          type: string
+        shap_values:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShapValue"
+        base_value:
+          type: number
+        inference_ms:
+          type: number
+
+    CalibrationPoint:
+      type: object
+      required: [mean_predicted, fraction_positive, count, bin]
+      properties:
+        mean_predicted:
+          type: number
+        fraction_positive:
+          type: number
+        count:
+          type: integer
+        bin:
+          type: integer
+
+    ScorecardFeature:
+      type: object
+      required: [feature, bin_label, points, min_score, max_score]
+      properties:
+        feature:
+          type: string
+        bin_label:
+          type: string
+        points:
+          type: integer
+        min_score:
+          type: integer
+        max_score:
+          type: integer
+
+    Scorecard:
+      type: object
+      required: [features, total_points, min_total, max_total, pdo, base_score, base_odds]
+      properties:
+        features:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScorecardFeature"
+        total_points:
+          type: integer
+        min_total:
+          type: integer
+        max_total:
+          type: integer
+        pdo:
+          type: integer
+        base_score:
+          type: integer
+        base_odds:
+          type: number
+
+    RocPoint:
+      type: object
+      required: [fpr, tpr, threshold]
+      properties:
+        fpr:
+          type: number
+        tpr:
+          type: number
+        threshold:
+          type: number
+
+    FeatureImportance:
+      type: object
+      required: [feature, importance, rank]
+      properties:
+        feature:
+          type: string
+        importance:
+          type: number
+        rank:
+          type: integer
+
+    FraudMetrics:
+      type: object
+      required: [auc_pr, auc_roc, precision, recall, f1, false_positive_rate, detection_rate, avg_inference_ms, p50_inference_ms, p95_inference_ms, p99_inference_ms, model_name, training_samples, fraud_rate]
+      properties:
+        auc_pr:
+          type: number
+        auc_roc:
+          type: number
+        precision:
+          type: number
+        recall:
+          type: number
+        f1:
+          type: number
+        false_positive_rate:
+          type: number
+        detection_rate:
+          type: number
+        avg_inference_ms:
+          type: number
+        p50_inference_ms:
+          type: number
+        p95_inference_ms:
+          type: number
+        p99_inference_ms:
+          type: number
+        model_name:
+          type: string
+        training_samples:
+          type: integer
+        fraud_rate:
+          type: number
+
+    FraudTransaction:
+      type: object
+      required: [amount, hour_of_day, day_of_week, merchant_category, distance_from_home, num_transactions_1h, num_transactions_24h, is_online, card_present]
+      properties:
+        amount:
+          type: number
+        hour_of_day:
+          type: integer
+        day_of_week:
+          type: integer
+        merchant_category:
+          type: string
+        distance_from_home:
+          type: number
+        num_transactions_1h:
+          type: integer
+        num_transactions_24h:
+          type: integer
+        is_online:
+          type: boolean
+        card_present:
+          type: boolean
+
+    FraudPrediction:
+      type: object
+      required: [fraud_probability, is_fraud, confidence, risk_level, top_reasons, inference_ms, transaction_id]
+      properties:
+        fraud_probability:
+          type: number
+        is_fraud:
+          type: boolean
+        confidence:
+          type: number
+        risk_level:
+          type: string
+        top_reasons:
+          type: array
+          items:
+            type: string
+        inference_ms:
+          type: number
+        transaction_id:
+          type: string
+
+    ThresholdPoint:
+      type: object
+      required: [threshold, precision, recall, f1, fpr, predicted_fraud_rate]
+      properties:
+        threshold:
+          type: number
+        precision:
+          type: number
+        recall:
+          type: number
+        f1:
+          type: number
+        fpr:
+          type: number
+        predicted_fraud_rate:
+          type: number
+
+    LatencyBucket:
+      type: object
+      required: [bucket_ms, count, percentile]
+      properties:
+        bucket_ms:
+          type: number
+        count:
+          type: integer
+        percentile:
+          type: number
+
+    LatencyDistribution:
+      type: object
+      required: [buckets, p50, p95, p99, p999, mean, min, max]
+      properties:
+        buckets:
+          type: array
+          items:
+            $ref: "#/components/schemas/LatencyBucket"
+        p50:
+          type: number
+        p95:
+          type: number
+        p99:
+          type: number
+        p999:
+          type: number
+        mean:
+          type: number
+        min:
+          type: number
+        max:
+          type: number
+
+    FraudRecord:
+      type: object
+      required: [transaction_id, amount, merchant_category, fraud_probability, is_fraud, decision, inference_ms, timestamp]
+      properties:
+        transaction_id:
+          type: string
+        amount:
+          type: number
+        merchant_category:
+          type: string
+        fraud_probability:
+          type: number
+        is_fraud:
+          type: boolean
+        decision:
+          type: string
+        inference_ms:
+          type: number
+        timestamp:
+          type: string
